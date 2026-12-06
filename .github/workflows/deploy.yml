@@ -3,6 +3,8 @@ name: Deploy DZEVA Production
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -60,6 +62,7 @@ jobs:
 
   deploy:
     needs: validate
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Deploy over SSH
@@ -300,3 +303,37 @@ jobs:
           check_url "https://dzeva.com/partner/invalid-code"
           check_url "https://dzeva.com/dashboard/phone-call-agent"
           check_url "https://dzeva.com/dashboard/user/ai-chat-pro/connectors"
+
+          # External chatbot smoke checks: keep the embed route available while
+          # preserving SAMEORIGIN on ordinary dashboard pages.
+          chatbot_uuid="b509b131-02b5-4301-9793-1d1fe2f18a32"
+          chatbot_frame_url="https://dzeva.com/chatbot/${chatbot_uuid}/frame"
+          chatbot_frame_headers="$(mktemp)"
+          chatbot_frame_status="$(curl --silent --show-error --max-time 45 --dump-header "$chatbot_frame_headers" --output /dev/null --write-out '%{http_code}' "$chatbot_frame_url")"
+          echo "$chatbot_frame_url -> $chatbot_frame_status"
+          if [ "$chatbot_frame_status" != "200" ]; then
+            echo "External chatbot frame did not return HTTP 200."
+            cat "$chatbot_frame_headers"
+            exit 1
+          fi
+          if ! grep -Eqi '^Content-Security-Policy:.*frame-ancestors' "$chatbot_frame_headers"; then
+            echo "External chatbot frame is missing its enforced frame-ancestors policy."
+            cat "$chatbot_frame_headers"
+            exit 1
+          fi
+
+          dashboard_headers="$(mktemp)"
+          dashboard_status="$(curl --silent --show-error --location --max-time 45 --dump-header "$dashboard_headers" --output /dev/null --write-out '%{http_code}' "https://dzeva.com/dashboard")"
+          echo "https://dzeva.com/dashboard -> $dashboard_status"
+          if ! grep -Eqi '^X-Frame-Options:[[:space:]]*SAMEORIGIN' "$dashboard_headers"; then
+            echo "Dashboard no longer returns X-Frame-Options: SAMEORIGIN."
+            cat "$dashboard_headers"
+            exit 1
+          fi
+
+          chatbot_api_json="$(curl --silent --show-error --fail --max-time 45 "https://dzeva.com/api/v2/chatbot/$chatbot_uuid")"
+          if printf '%s' "$chatbot_api_json" | grep -Eq '"(shopify_access_token|woocommerce_consumer_key|woocommerce_consumer_secret)"[[:space:]]*:'; then
+            echo "Public chatbot API is exposing private commerce credentials."
+            exit 1
+          fi
+          echo "External chatbot frame, dashboard framing protection and public API credential checks passed."
