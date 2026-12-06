@@ -78,8 +78,8 @@ class ChatbotFrameController extends Controller
             // Keep any existing CSP directives while replacing an older frame-ancestors value.
             $existingCsp = trim((string) $response->headers->get('Content-Security-Policy'));
             if ($existingCsp !== '') {
-                $existingCsp = preg_replace('/(?:^|;)\\s*frame-ancestors\\b[^;]*/i', '', $existingCsp) ?? $existingCsp;
-                $existingCsp = trim($existingCsp, " ;\\t\\n\\r");
+                $existingCsp = preg_replace('/(?:^|;)\s*frame-ancestors\b[^;]*/i', '', $existingCsp) ?? $existingCsp;
+                $existingCsp = trim($existingCsp, " ;\t\n\r");
             }
 
             $policy = $frameAncestors;
