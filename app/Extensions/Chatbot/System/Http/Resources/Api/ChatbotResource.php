@@ -72,10 +72,7 @@ class ChatbotResource extends JsonResource
             'is_shop'					               => $this->is_shop,
             'shop_source'				            => $this->shop_source,
             'shopify_domain'			          => $this->shopify_domain,
-            'shopify_access_token'		     => $this->shopify_access_token,
             'woocommerce_domain'		       => $this->woocommerce_domain,
-            'woocommerce_consumer_key'   => $this->woocommerce_consumer_key,
-            'woocommerce_consumer_secret'=> $this->woocommerce_consumer_secret,
         ];
     }
 
