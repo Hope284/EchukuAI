@@ -15,5 +15,11 @@ it('keeps production upload and realtime voice streaming runtime setup in the de
         ->and($workflow)->toContain('php artisan dzeva:auth-smoke')
         ->and($nginxRuntime)->toContain('client_max_body_size 100M')
         ->and($nginxRuntime)->toContain('/api/phone-call-agent/ws/twilio/')
-        ->and($nginxRuntime)->toContain('proxy_set_header Upgrade $http_upgrade');
+        ->and($nginxRuntime)->toContain('proxy_set_header Upgrade $http_upgrade')
+        ->and($workflow)->toContain('pull_request:')
+        ->and($workflow)->toContain("if: github.event_name != 'pull_request'")
+        ->and($workflow)->toContain('/chatbot/b509b131-02b5-4301-9793-1d1fe2f18a32/frame')
+        ->and($workflow)->toContain("Content-Security-Policy:.*frame-ancestors")
+        ->and($workflow)->toContain('Dashboard no longer returns X-Frame-Options: SAMEORIGIN')
+        ->and($workflow)->toContain('shopify_access_token');
 });
