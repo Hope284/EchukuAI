@@ -53,8 +53,8 @@
 						try {
 							const value = String(domain ?? '').trim();
 							if (!value || value.includes('*')) return '';
-							const normalizedUrl = /^https?:\\/\\//i.test(value) ? value : `https://${value}`;
-						return new URL(normalizedUrl).hostname.toLowerCase();
+							const normalizedUrl = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+							return new URL(normalizedUrl).hostname.toLowerCase();
 						} catch {
 							return '';
 						}
