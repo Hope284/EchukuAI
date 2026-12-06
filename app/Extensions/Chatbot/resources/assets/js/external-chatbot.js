@@ -43,9 +43,27 @@
 
 				const data = await response.json();
 				const chatbot = data?.data || {};
-				const domains = chatbot?.trusted_domains;
+				const configuredDomains = chatbot?.trusted_domains;
+				const domainEntries = Array.isArray(configuredDomains)
+					? configuredDomains
+					: (typeof configuredDomains === 'string' ? configuredDomains.split(',') : []);
+				const hasConfiguredDomains = domainEntries.some(domain => String(domain ?? '').trim() !== '');
+				const trustedDomains = domainEntries
+					.map(domain => {
+						try {
+							const value = String(domain ?? '').trim();
+							if (!value || value.includes('*')) return '';
+							const normalizedUrl = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+							return new URL(normalizedUrl).hostname.toLowerCase();
+						} catch {
+							return '';
+						}
+					})
+					.filter(Boolean);
 
-				if (domains?.length && !domains.includes(currentDomain)) {
+				// Empty Trusted Domains preserves the existing unrestricted widget setting.
+				// A configured list is matched by exact, normalized hostname.
+				if (hasConfiguredDomains && !trustedDomains.includes(currentDomain.toLowerCase())) {
 					isTrustedDomain = false;
 				}
 

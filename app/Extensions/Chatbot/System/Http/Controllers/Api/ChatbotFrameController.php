@@ -6,11 +6,12 @@ use App\Extensions\Chatbot\System\Models\Chatbot;
 use App\Extensions\Chatbot\System\Models\ChatbotConversation;
 use App\Extensions\Chatbot\System\Models\ChatbotCustomer;
 use App\Extensions\Chatbot\System\Models\ChatbotPageVisit;
+use App\Extensions\Chatbot\System\Security\ChatbotFramePolicy;
 use App\Extensions\ChatbotEcommerce\System\Models\ChatbotCart;
 use App\Helpers\Classes\Helper;
 use App\Helpers\Classes\MarketplaceHelper;
 use App\Http\Controllers\Controller;
-use Illuminate\Contracts\View\View;
+use Illuminate\Http\Response;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Cookie;
 
 class ChatbotFrameController extends Controller
 {
-    public function frame(Request $request, Chatbot $chatbot): View
+    public function frame(Request $request, Chatbot $chatbot): Response
     {
         $session = $this->getVisitor();
 
@@ -67,7 +68,29 @@ class ChatbotFrameController extends Controller
             }
         }
 
-        return view('chatbot::frame', compact('chatbot', 'session', 'conversations', 'cart'));
+        $response = response()->view('chatbot::frame', compact('chatbot', 'session', 'conversations', 'cart'));
+
+        $frameAncestors = ChatbotFramePolicy::fromTrustedDomains(
+            $chatbot->getAttribute('trusted_domains')
+        );
+
+        if ($frameAncestors !== null) {
+            // Keep any existing CSP directives while replacing an older frame-ancestors value.
+            $existingCsp = trim((string) $response->headers->get('Content-Security-Policy'));
+            if ($existingCsp !== '') {
+                $existingCsp = preg_replace('/(?:^|;)\s*frame-ancestors\b[^;]*/i', '', $existingCsp) ?? $existingCsp;
+                $existingCsp = trim($existingCsp, " ;\t\n\r");
+            }
+
+            $policy = $frameAncestors;
+            if ($existingCsp !== '') {
+                $policy .= '; ' . $existingCsp;
+            }
+
+            $response->headers->set('Content-Security-Policy', $policy);
+        }
+
+        return $response;
     }
 
     public function updateChatbotConversation(Collection $conversations, $customerId): void
